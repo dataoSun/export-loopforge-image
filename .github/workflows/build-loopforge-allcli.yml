@@ -1,0 +1,28 @@
+name: build-loopforge-allcli
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write Dockerfile
+        run: |
+          cat > Dockerfile <<'EOF'
+          FROM ghcr.io/tencent/loopforge:0.4.2
+          RUN npm install --global --no-audit --no-fund --omit=dev --save-exact \
+                @anthropic-ai/claude-code@2.1.326 \
+                opencode-ai @moonshot-ai/kimi-code @earendil-works/pi-coding-agent \
+           && claude --version
+          EOF
+      - name: Build image
+        run: docker build -t loopforge-allcli:0.4.2 .
+      - name: Export
+        run: docker save loopforge-allcli:0.4.2 | gzip > loopforge-allcli-0.4.2.tar.gz
+      - name: Upload to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create allcli-${{ github.run_id }} --repo ${{ github.repository }} \
+            --title "LoopForge all-CLI image run ${{ github.run_id }}" \
+            loopforge-allcli-0.4.2.tar.gz
